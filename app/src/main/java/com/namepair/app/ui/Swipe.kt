@@ -144,6 +144,8 @@ private fun SwipeCard(
     val far = with(LocalDensity.current) { 900.dp.toPx() }
     val swiped by rememberUpdatedState(onSwiped)
     var leaving by remember { mutableStateOf(false) }
+    // Where the finger is. The drawn offset can lag a frame behind, which would lose quick flicks.
+    var finger by remember { mutableStateOf(Offset.Zero) }
 
     suspend fun fly(vote: String) {
         if (leaving) return
@@ -175,14 +177,19 @@ private fun SwipeCard(
                 if (!front) Modifier
                 else Modifier.pointerInput(n.id) {
                     detectDragGestures(
+                        onDragStart = { finger = offset.value },
                         onDragEnd = {
-                            val vote = direction(offset.value, threshold)
+                            val vote = direction(finger, threshold)
                             scope.launch { if (vote != null) fly(vote) else offset.animateTo(Offset.Zero) }
                         },
                         onDragCancel = { scope.launch { offset.animateTo(Offset.Zero) } },
                     ) { change, drag ->
                         change.consume()
-                        if (!leaving) scope.launch { offset.snapTo(offset.value + drag) }
+                        if (!leaving) {
+                            finger += drag
+                            val to = finger
+                            scope.launch { offset.snapTo(to) }
+                        }
                     }
                 }.clickable(onClickLabel = "See details", onClick = onOpen)
             ),
