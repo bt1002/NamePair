@@ -106,3 +106,4 @@ shot('11-dark')
 crash = sh('logcat -d -b crash')
 print('CRASH LOG:', crash[-3000:] or 'none')
 sys.exit(1 if APP in crash else 0)
+# run
