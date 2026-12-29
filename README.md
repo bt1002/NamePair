@@ -7,7 +7,9 @@ Android app for two people to pick a baby boy's name. Swipe on your own phones; 
 - Filter by style, origin, length, first and last letter. Add your own names. Preview middle and last names.
 - Works offline and syncs later.
 
-## Set up the database (once)
+## Database setup (already done)
+
+The project is `namepair-88c36` on Firebase's free plan. These are the steps that made it, in case it ever needs redoing.
 
 1. At https://console.firebase.google.com create a project. Analytics isn't needed.
 2. **Authentication > Sign-in method**: turn on **Anonymous**.
