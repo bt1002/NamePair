@@ -39,6 +39,9 @@ def start():
     time.sleep(5)
 
 w, h = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1])
+# A fresh emulator is busy for a while; its own pop-ups would cover the app.
+sh('settings put global hide_error_dialogs 1')
+time.sleep(45)
 sh('logcat -c')
 start()
 shot('1-setup')
@@ -103,4 +106,3 @@ shot('11-dark')
 crash = sh('logcat -d -b crash')
 print('CRASH LOG:', crash[-3000:] or 'none')
 sys.exit(1 if APP in crash else 0)
-
