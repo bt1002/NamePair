@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.NamePair" parent="android:Theme.Material.NoActionBar" />
+</resources>

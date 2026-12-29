@@ -1,0 +1,18 @@
+rules_version = '2';
+// A shared list opens only to someone who knows its 12-character code. Lists can't be browsed or deleted.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /rooms/{code} {
+      function allowed() {
+        return request.auth != null && code.matches('^[A-HJ-NP-Z2-9]{12}$');
+      }
+      allow get, create, update: if allowed();
+      match /votes/{slot} {
+        allow get, create, update: if allowed() && slot in ['a', 'b'];
+      }
+      match /custom/{id} {
+        allow read, write: if allowed();
+      }
+    }
+  }
+}
