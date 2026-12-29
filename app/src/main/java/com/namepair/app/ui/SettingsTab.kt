@@ -85,7 +85,7 @@ fun SettingsTab(state: AppState, store: Store, updates: UpdateController) {
         var draft by remember(saved) { mutableStateOf(saved) }
         NameField(draft.nameA, "First person") { draft = draft.copy(nameA = it) }
         NameField(draft.nameB, "Second person") { draft = draft.copy(nameB = it) }
-        NameField(draft.middle, "Middle name to try (optional)") { draft = draft.copy(middle = it) }
+        NameField(draft.middle, "Middle name (optional)") { draft = draft.copy(middle = it) }
         NameField(draft.last, "Last name (optional)") { draft = draft.copy(last = it) }
         OutlinedButton(
             onClick = { store.saveNames(Room(draft.nameA.trim(), draft.nameB.trim(), draft.middle.trim(), draft.last.trim())) },

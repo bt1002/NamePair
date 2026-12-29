@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import com.namepair.app.data.LOVE
 import com.namepair.app.data.MAYBE
 import com.namepair.app.data.NameLogic
 import com.namepair.app.data.PASS
+import com.namepair.app.data.Room
 import com.namepair.app.data.Store
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -63,6 +65,7 @@ import kotlinx.coroutines.launch
 fun SwipeTab(state: AppState, names: List<BabyName>, store: Store, onOpen: (BabyName) -> Unit, onAdd: () -> Unit, onMaybes: () -> Unit) {
     val deck = remember(names, state.mine.votes, state.filters) { NameLogic.deck(names, state) }
     var history by remember { mutableStateOf(listOf<Pair<String, String?>>()) }
+    var editingMiddle by rememberSaveable { mutableStateOf(false) }
     // A button press asks the top card to fly off, so buttons and swipes behave the same.
     var throwing by remember { mutableStateOf<Pair<String, String>?>(null) }
     val top = deck.firstOrNull()
@@ -106,6 +109,9 @@ fun SwipeTab(state: AppState, names: List<BabyName>, store: Store, onOpen: (Baby
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("${deck.size} left", style = MaterialTheme.typography.labelLarge)
+            TextButton(onClick = { editingMiddle = true }) {
+                Text(if (state.middle.isBlank()) "Add middle name" else "Change middle name")
+            }
             TextButton(
                 onClick = {
                     val (id, before) = history.last()
@@ -115,6 +121,10 @@ fun SwipeTab(state: AppState, names: List<BabyName>, store: Store, onOpen: (Baby
                 enabled = history.isNotEmpty() && throwing == null,
             ) { Text("Undo") }
         }
+    }
+    if (editingMiddle) MiddleNameDialog(state.middle, onDismiss = { editingMiddle = false }) { middle ->
+        editingMiddle = false
+        store.saveNames(Room(state.nameA, state.nameB, middle, state.last))
     }
 }
 
