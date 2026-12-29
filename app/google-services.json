@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "947132731569",
+    "project_id": "namepair-88c36",
+    "storage_bucket": "namepair-88c36.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:947132731569:android:d95fbbb506d911b9e81290",
+        "android_client_info": {
+          "package_name": "com.namepair.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAWMFtxgImY2YuF9T6siIkrOi1ylk5YifM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
