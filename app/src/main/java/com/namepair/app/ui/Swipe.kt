@@ -5,7 +5,8 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -144,8 +146,6 @@ private fun SwipeCard(
     val far = with(LocalDensity.current) { 900.dp.toPx() }
     val swiped by rememberUpdatedState(onSwiped)
     var leaving by remember { mutableStateOf(false) }
-    // Where the finger is. The drawn offset can lag a frame behind, which would lose quick flicks.
-    var finger by remember { mutableStateOf(Offset.Zero) }
 
     suspend fun fly(vote: String) {
         if (leaving) return
@@ -162,69 +162,84 @@ private fun SwipeCard(
     LaunchedEffect(throwAs) { if (throwAs != null) fly(throwAs) }
 
     val color = TagColors[abs(n.id.hashCode() % TagColors.size)]
-    Box(
-        Modifier.heightIn(max = 540.dp).fillMaxSize()
-            .graphicsLayer {
-                translationX = offset.value.x
-                translationY = offset.value.y + if (front) 0f else 14.dp.toPx()
-                rotationZ = offset.value.x / 60f
-                val scale = if (front) 1f else 0.95f
-                scaleX = scale
-                scaleY = scale
-            }
-            .shadow(6.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White)
-            .then(
-                if (!front) Modifier
-                else Modifier.pointerInput(n.id) {
-                    detectDragGestures(
-                        onDragStart = { finger = offset.value },
-                        onDragEnd = {
-                            val vote = direction(finger, threshold)
-                            scope.launch { if (vote != null) fly(vote) else offset.animateTo(Offset.Zero) }
-                        },
-                        onDragCancel = { scope.launch { offset.animateTo(Offset.Zero) } },
-                    ) { change, drag ->
-                        change.consume()
-                        if (!leaving) {
-                            finger += drag
-                            val to = finger
-                            scope.launch { offset.snapTo(to) }
-                        }
+    // Gestures sit on a box that stays put; only the card inside it moves.
+    val gestures = if (!front) Modifier else Modifier
+        .clickable(interactionSource = null, indication = null, onClickLabel = "See details", onClick = onOpen)
+        .pointerInput(n.id) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val speed = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
+                var dragging = false
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                    if (change == null || change.isConsumed || leaving) {
+                        if (dragging && !leaving) scope.launch { offset.animateTo(Offset.Zero) }
+                        break
                     }
-                }.clickable(onClickLabel = "See details", onClick = onOpen)
-            ),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxWidth().background(color).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Hello", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("my name is", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                FittedName(n.name)
-                val rest = listOf(state.middle, state.last).filter { it.isNotBlank() }.joinToString(" ")
-                if (rest.isNotEmpty()) Text(rest, fontFamily = Marker, fontSize = 30.sp, color = Color(0xFF4A5380), textAlign = TextAlign.Center)
-                val about = listOf(n.origin, n.meaning).filter { it.isNotEmpty() }.joinToString(": ")
-                if (about.isNotEmpty()) Text(
-                    about, Modifier.padding(top = 12.dp), color = Ink, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-                val rank = rankText(n, year)
-                if (rank.isNotEmpty()) Text(rank, Modifier.padding(bottom = 8.dp), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                TrendChart(n, color, Ink)
+                    speed.addPosition(change.uptimeMillis, change.position)
+                    val moved = change.position - down.position
+                    if (moved.getDistance() > viewConfiguration.touchSlop) dragging = true
+                    if (dragging) {
+                        change.consume()
+                        scope.launch { offset.snapTo(moved) }
+                    }
+                    if (!change.pressed) {
+                        if (dragging) {
+                            // Look a moment ahead, so a short quick flick counts and pulling back cancels.
+                            val v = speed.calculateVelocity()
+                            val vote = direction(moved + Offset(v.x, v.y) * 0.12f, threshold)
+                            scope.launch { if (vote != null) fly(vote) else offset.animateTo(Offset.Zero) }
+                        }
+                        break
+                    }
+                }
             }
         }
-        val vote = throwAs ?: direction(offset.value, threshold * 0.5f)
-        if (front && vote != null) Text(
-            when (vote) { LOVE -> "Love"; MAYBE -> "Maybe"; else -> "Pass" },
-            Modifier.align(Alignment.Center).graphicsLayer { rotationZ = -8f }
-                .background(when (vote) { LOVE -> LoveRed; MAYBE -> TagColors[0]; else -> Ink }, RoundedCornerShape(14.dp))
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            color = Color.White, fontFamily = Marker, fontSize = 48.sp,
-        )
+    Box(Modifier.heightIn(max = 540.dp).fillMaxSize().then(gestures)) {
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    translationX = offset.value.x
+                    translationY = offset.value.y + if (front) 0f else 14.dp.toPx()
+                    rotationZ = offset.value.x / 60f
+                    val scale = if (front) 1f else 0.95f
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .shadow(6.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White),
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxWidth().background(color).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Hello", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("my name is", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    FittedName(n.name)
+                    val rest = listOf(state.middle, state.last).filter { it.isNotBlank() }.joinToString(" ")
+                    if (rest.isNotEmpty()) Text(rest, fontFamily = Marker, fontSize = 30.sp, color = Color(0xFF4A5380), textAlign = TextAlign.Center)
+                    val about = listOf(n.origin, n.meaning).filter { it.isNotEmpty() }.joinToString(": ")
+                    if (about.isNotEmpty()) Text(
+                        about, Modifier.padding(top = 12.dp), color = Ink, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    val rank = rankText(n, year)
+                    if (rank.isNotEmpty()) Text(rank, Modifier.padding(bottom = 8.dp), color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    TrendChart(n, color, Ink)
+                }
+            }
+            val vote = throwAs ?: direction(offset.value, threshold * 0.5f)
+            if (front && vote != null) Text(
+                when (vote) { LOVE -> "Love"; MAYBE -> "Maybe"; else -> "Pass" },
+                Modifier.align(Alignment.Center).graphicsLayer { rotationZ = -8f }
+                    .background(when (vote) { LOVE -> LoveRed; MAYBE -> TagColors[0]; else -> Ink }, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                color = Color.White, fontFamily = Marker, fontSize = 48.sp,
+            )
+        }
     }
 }
 
