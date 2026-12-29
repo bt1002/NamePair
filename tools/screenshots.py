@@ -1,6 +1,7 @@
 """Drives the installed debug app on an emulator and saves screenshots. Usage: python3 tools/screenshots.py OUT_FOLDER"""
 import json, os, re, subprocess, sys, time
-from xml.sax.saxutils import escape, unescape
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 APP = 'com.namepair.app'
@@ -13,12 +14,10 @@ def shot(n):
     print('shot', n, flush=True)
 def nodes():
     sh('uiautomator dump /sdcard/u.xml')
-    x = sh('cat /sdcard/u.xml')
     out = []
-    for m in re.finditer(r'<node [^>]*>', x):
-        g = lambda k: unescape(re.search(k + r'="([^"]*)"', m[0])[1], {'&quot;': '"', '&apos;': "'"})
-        b = list(map(int, re.findall(r'\d+', g('bounds'))))
-        out.append((g('text'), g('content-desc'), (b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
+    for n in ET.fromstring(adb('exec-out', 'cat', '/sdcard/u.xml')).iter('node'):
+        b = list(map(int, re.findall(r'\d+', n.get('bounds'))))
+        out.append((n.get('text'), n.get('content-desc'), (b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
     return out
 def tap(label, last=False):
     for _ in range(8):
@@ -31,6 +30,10 @@ def tap(label, last=False):
         time.sleep(1.5)
     shot('stuck')
     raise SystemExit(f'No "{label}" on screen: {[n[0] or n[1] for n in nodes()]}')
+def expect(text):
+    seen = [n[0] for n in nodes() if n[0]]
+    assert text in seen, f'expected "{text}", saw {seen}'
+    print('ok:', text, flush=True)
 def start():
     sh(f'am start -W -n {APP}/.MainActivity')
     time.sleep(5)
@@ -48,12 +51,12 @@ shot('2-swipe')
 y = int(h * .45)
 sh(f'input swipe {w//2} {y} {int(w*.95)} {y} 250')
 time.sleep(1.5)
-assert any(n[0] == '1008 left' for n in nodes()), 'swipe right was not counted'
+expect('1008 left')
 sh(f'input swipe {w//2} {y} {int(w*.05)} {y} 250')
 time.sleep(1.5)
-assert any(n[0] == '1007 left' for n in nodes()), 'swipe left was not counted'
+expect('1007 left')
 tap('Undo')
-assert any(n[0] == '1008 left' for n in nodes()), 'undo did not work'
+expect('1008 left')
 sh(f'input motionevent DOWN {w//2} {y}')
 for i in range(1, 9): sh(f'input motionevent MOVE {w//2 + i*w//32} {y - i*4}')
 shot('3-dragging')
