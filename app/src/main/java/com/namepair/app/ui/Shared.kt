@@ -208,6 +208,23 @@ fun AddNameDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
 }
 
 @Composable
+fun MiddleNameDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Middle name") },
+        text = {
+            Column {
+                Text("Shows after every first name, on both phones.")
+                NameField(name, "Middle name") { name = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(name.trim()) }, enabled = name.trim() != initial) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
 fun UpdateControls(updates: UpdateController) {
     val progress = updates.progress
     updates.message?.let { Text(it, Modifier.padding(top = 4.dp)) }

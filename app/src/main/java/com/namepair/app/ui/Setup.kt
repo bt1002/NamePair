@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 fun SetupScreen(store: Store, updates: UpdateController) {
     var nameA by rememberSaveable { mutableStateOf("") }
     var nameB by rememberSaveable { mutableStateOf("") }
+    var middle by rememberSaveable { mutableStateOf("") }
     var last by rememberSaveable { mutableStateOf("") }
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
@@ -44,9 +45,10 @@ fun SetupScreen(store: Store, updates: UpdateController) {
             SectionTitle("First phone")
             NameField(nameA, "Your name") { nameA = it }
             NameField(nameB, "Your partner's name") { nameB = it }
+            NameField(middle, "Middle name, if you know it (optional)") { middle = it }
             NameField(last, "Baby's last name (optional)") { last = it }
             Button(
-                onClick = { store.start(Room(nameA.trim(), nameB.trim(), "", last.trim())) },
+                onClick = { store.start(Room(nameA.trim(), nameB.trim(), middle.trim(), last.trim())) },
                 enabled = nameA.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             ) { Text("Start swiping") }
             SectionTitle("Second phone")
