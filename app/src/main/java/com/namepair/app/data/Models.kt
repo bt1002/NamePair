@@ -26,6 +26,22 @@ data class Choices(
 
 data class CustomName(val name: String = "", val note: String = "", val by: String = "a")
 
+/** How two people's swipes on one name compare. */
+enum class Pairing(val label: String) {
+    BOTH_LOVE("Both love"), NEAR("Love and maybe"), SPLIT("Love and pass"), BOTH_PASS("Both pass"), OTHER("Other mixes"), WAITING("One has swiped"),
+}
+
+enum class CompareSort(val label: String) { NAME("Name"), FIRST("First person"), SECOND("Second person"), RANK("US rank") }
+
+/** Empty means no limit. Votes are "y", "m", "n" or [NameLogic.NOT_SWIPED]. */
+data class CompareFilters(
+    val query: String = "",
+    val a: List<String> = emptyList(),
+    val b: List<String> = emptyList(),
+    val origin: List<String> = emptyList(),
+    val style: List<String> = emptyList(),
+)
+
 /** Empty means no limit. */
 data class Filters(
     val first: List<String> = emptyList(),

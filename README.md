@@ -4,6 +4,7 @@ Android app for two people to pick a baby boy's name. Swipe on your own phones; 
 
 - Right is love, left is pass, up is maybe. Both phones show the same order, so matches turn up early.
 - Star matches, or go head to head to rank them. Both people's picks count.
+- Compare both people's swipes side by side, with totals, filters and a CSV export.
 - Filter by style, origin, length, first and last letter. Add your own names. Preview middle and last names.
 - Works offline and syncs later.
 

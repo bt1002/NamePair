@@ -5,6 +5,7 @@ object NameLogic {
     const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     const val CODE_LENGTH = 12
     const val ADDED = "Added by us"
+    const val NOT_SWIPED = "new"
     val LENGTHS = listOf("2-4 letters", "5-6 letters", "7+ letters")
     val STYLES = listOf("Classic", "Vintage", "Modern", "Top 100", "Uncommon", "Biblical", "Nature")
 
@@ -77,8 +78,8 @@ object NameLogic {
 
     fun duelKey(x: String, y: String) = if (x < y) "$x|$y" else "$y|$x"
 
-    /** Share of head-to-heads won by either person, nudged by stars. 0.5 means no rounds yet. */
-    fun score(s: AppState, id: String): Double {
+    /** Head-to-heads won and played, counting both people and only names that are still matches. */
+    fun record(s: AppState, id: String): Pair<Int, Int> {
         var won = 0
         var played = 0
         val matches = matchIds(s)
@@ -88,6 +89,12 @@ object NameLogic {
                 if (id in pair && pair.all { it in matches }) { played++; if (winner == id) won++ }
             }
         }
+        return won to played
+    }
+
+    /** Share of head-to-heads won by either person, nudged by stars. 0.5 means no rounds yet. */
+    fun score(s: AppState, id: String): Double {
+        val (won, played) = record(s, id)
         val stars = listOf(s.a, s.b).count { it.stars[id] == true }
         return (won + 1.0) / (played + 2.0) + stars * 0.1
     }
@@ -129,6 +136,62 @@ object NameLogic {
         val merged = server.toMutableMap()
         left.forEach { (k, v) -> if (v == null) merged.remove(k) else merged[k] = v }
         return merged to left
+    }
+
+    fun voteLabel(vote: String?) = when (vote) { LOVE -> "Love"; MAYBE -> "Maybe"; PASS -> "Pass"; else -> "" }
+
+    /** Null when neither person has swiped the name. */
+    fun pairing(s: AppState, id: String): Pairing? {
+        val votes = listOfNotNull(s.a.votes[id], s.b.votes[id])
+        return when {
+            votes.isEmpty() -> null
+            votes.size == 1 -> Pairing.WAITING
+            votes.all { it == LOVE } -> Pairing.BOTH_LOVE
+            votes.all { it == PASS } -> Pairing.BOTH_PASS
+            votes.toSet() == setOf(LOVE, MAYBE) -> Pairing.NEAR
+            votes.toSet() == setOf(LOVE, PASS) -> Pairing.SPLIT
+            else -> Pairing.OTHER
+        }
+    }
+
+    /** Every name either person has swiped that fits the filters. */
+    fun compare(s: AppState, all: List<BabyName>, f: CompareFilters, sort: CompareSort): List<BabyName> {
+        val query = f.query.trim()
+        fun fits(vote: String?, wanted: List<String>) = wanted.isEmpty() || (vote ?: NOT_SWIPED) in wanted
+        val order = listOf(LOVE, MAYBE, PASS)
+        fun place(vote: String?) = order.indexOf(vote).let { if (it < 0) order.size else it }
+        return all.filter { n ->
+            pairing(s, n.id) != null && fits(s.a.votes[n.id], f.a) && fits(s.b.votes[n.id], f.b) &&
+                (f.origin.isEmpty() || originOf(n) in f.origin) && (f.style.isEmpty() || n.styles.any { it in f.style }) &&
+                (n.name.contains(query, ignoreCase = true) || n.meaning.contains(query, ignoreCase = true))
+        }.sortedWith(
+            compareBy({
+                when (sort) {
+                    CompareSort.NAME -> 0
+                    CompareSort.FIRST -> place(s.a.votes[it.id])
+                    CompareSort.SECOND -> place(s.b.votes[it.id])
+                    CompareSort.RANK -> if (it.rank == 0) Int.MAX_VALUE else it.rank
+                }
+            }, { it.name.lowercase() }),
+        )
+    }
+
+    fun csv(s: AppState, shown: List<BabyName>, year: String): String {
+        fun cell(text: String): String {
+            // A leading quote mark stops spreadsheets running an added name as a formula.
+            val safe = if (text.isNotEmpty() && text[0] in "=+-@") "'$text" else text
+            return "\"" + safe.replace("\"", "\"\"") + "\""
+        }
+        val header = listOf("Name", s.personName("a"), s.personName("b"), "Match", "Starred by", "Won", "Played", "Origin", "Meaning", "US rank $year")
+        val rows = shown.map { n ->
+            val (won, played) = record(s, n.id)
+            listOf(
+                n.name, voteLabel(s.a.votes[n.id]), voteLabel(s.b.votes[n.id]), if (isMatch(s, n.id)) "Yes" else "",
+                listOf("a", "b").filter { s.choices(it).stars[n.id] == true }.joinToString(" and ") { s.personName(it) },
+                if (played > 0) "$won" else "", if (played > 0) "$played" else "", n.origin, n.meaning, if (n.rank > 0) "${n.rank}" else "",
+            )
+        }
+        return (listOf(header) + rows).joinToString("\r\n") { row -> row.joinToString(",") { cell(it) } } + "\r\n"
     }
 
     fun newCode(random: java.util.Random): String = buildString {

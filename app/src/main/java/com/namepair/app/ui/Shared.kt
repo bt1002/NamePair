@@ -95,7 +95,9 @@ fun FilterRow(names: List<BabyName>, filters: Filters, onChange: (Filters) -> Un
 
 /** A chip that opens a list of checkboxes. Nothing chosen means no limit. */
 @Composable
-private fun FilterDropdown(label: String, options: List<String>, chosen: List<String>, onChange: (List<String>) -> Unit) {
+fun FilterDropdown(
+    label: String, options: List<String>, chosen: List<String>, show: (String) -> String = { it }, onChange: (List<String>) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         FilterChip(
@@ -107,7 +109,7 @@ private fun FilterDropdown(label: String, options: List<String>, chosen: List<St
             options.forEach { option ->
                 val on = option in chosen
                 DropdownMenuItem(
-                    text = { Text(option) },
+                    text = { Text(show(option)) },
                     leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
                     onClick = { onChange(if (on) chosen - option else chosen + option) },
                 )
