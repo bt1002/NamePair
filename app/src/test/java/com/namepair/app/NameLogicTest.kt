@@ -66,6 +66,40 @@ class NameLogicTest {
         assertEquals(listOf("sam", "leo", "max"), NameLogic.rankedMatches(s, listOf("leo", "max", "sam").map { BabyName(it, it) }).map { it.id })
     }
 
+    private val mixed = state(
+        mapOf("leo" to LOVE, "max" to LOVE, "sam" to MAYBE, "ian" to PASS, "gus" to LOVE, "abe" to PASS),
+        mapOf("leo" to LOVE, "max" to MAYBE, "sam" to MAYBE, "ian" to PASS, "gus" to PASS, "eli" to LOVE),
+    )
+    private val few = listOf("leo", "max", "sam", "ian", "gus", "abe", "eli", "tom").mapIndexed { i, n -> BabyName(n, n, "Latin", "about $n", rank = if (n == "abe") 0 else 50 - i) }
+
+    @Test fun everySwipeHasOnePairing() {
+        assertEquals(
+            listOf(Pairing.BOTH_LOVE, Pairing.NEAR, Pairing.OTHER, Pairing.BOTH_PASS, Pairing.SPLIT, Pairing.WAITING, Pairing.WAITING, null),
+            few.map { NameLogic.pairing(mixed, it.id) },
+        )
+        assertEquals(NameLogic.nearIds(mixed), few.filter { NameLogic.pairing(mixed, it.id) == Pairing.NEAR }.map { it.id }.toSet())
+    }
+
+    @Test fun compareFiltersAndSorts() {
+        fun ids(f: CompareFilters = CompareFilters(), sort: CompareSort = CompareSort.NAME) = NameLogic.compare(mixed, few, f, sort).map { it.id }
+        assertEquals(listOf("abe", "eli", "gus", "ian", "leo", "max", "sam"), ids())
+        assertEquals(listOf("gus", "leo", "max"), ids(CompareFilters(a = listOf(LOVE))))
+        assertEquals(listOf("abe"), ids(CompareFilters(b = listOf(NameLogic.NOT_SWIPED))))
+        assertEquals(listOf("sam"), ids(CompareFilters(query = " ABOUT S ")))
+        assertEquals(listOf("gus", "leo", "max", "sam", "abe", "ian", "eli"), ids(sort = CompareSort.FIRST))
+        assertEquals(listOf("eli", "gus", "ian", "sam", "max", "leo", "abe"), ids(sort = CompareSort.RANK))
+        assertTrue(ids(CompareFilters(origin = listOf("Greek"))).isEmpty())
+    }
+
+    @Test fun csvIsSafeToOpen() {
+        val s = mixed.copy(nameA = "Brad", a = mixed.a.copy(stars = mapOf("leo" to true)))
+        val lines = NameLogic.csv(s, listOf(BabyName("leo", "Leo", "Latin", "The \"lion\", bold", rank = 36), BabyName("max", "=Max")), "2020").trim().split("\r\n")
+        assertEquals(3, lines.size)
+        assertTrue(lines[0].startsWith("\"Name\",\"Brad\",\"Your partner\""))
+        assertEquals("\"Leo\",\"Love\",\"Love\",\"Yes\",\"Brad\",\"\",\"\",\"Latin\",\"The \"\"lion\"\", bold\",\"36\"", lines[1])
+        assertTrue(lines[2].startsWith("\"'=Max\""))
+    }
+
     @Test fun pendingSwipesDontFlicker() {
         val (merged, left) = NameLogic.reconcile(mapOf("leo" to LOVE, "ian" to PASS), mapOf("leo" to LOVE, "max" to MAYBE, "ian" to null))
         assertEquals(mapOf("leo" to LOVE, "max" to MAYBE), merged)

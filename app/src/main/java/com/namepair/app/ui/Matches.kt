@@ -65,7 +65,12 @@ fun MatchesTab(state: AppState, names: List<BabyName>, store: Store, onOpen: (Ba
         if (matches.isNotEmpty()) item(key = "title") { SectionTitle(if (matches.size == 1) "You both love 1 name" else "You both love ${matches.size} names") }
         items(matches, key = { it.id }) { n ->
             val mine = state.mine.stars[n.id] == true
-            NameCard(n, state, if (state.choices(state.other).stars[n.id] == true) "${state.personName(state.other)} starred this" else n.meaning, { onOpen(n) }) {
+            val (won, played) = NameLogic.record(state, n.id)
+            val detail = listOf(
+                if (state.choices(state.other).stars[n.id] == true) "${state.personName(state.other)} starred this" else n.meaning,
+                if (played > 0) "Won $won of $played" else "",
+            ).filter { it.isNotEmpty() }.joinToString("\n")
+            NameCard(n, state, detail, { onOpen(n) }) {
                 IconToggleButton(checked = mine, onCheckedChange = { store.star(n.id, it) }) {
                     Icon(
                         Icons.Filled.Star, if (mine) "Remove star from ${n.name}" else "Star ${n.name}",

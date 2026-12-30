@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -73,7 +74,7 @@ fun NamePairRoot() {
             TopAppBar(
                 title = {
                     Text(
-                        when (tab) { "swipe" -> "NamePair"; "matches" -> "Matches"; "names" -> "All names"; else -> "Settings" },
+                        when (tab) { "swipe" -> "NamePair"; "matches" -> "Matches"; "names" -> "All names"; "compare" -> "Compare"; else -> "Settings" },
                         fontFamily = Marker, style = MaterialTheme.typography.headlineMedium,
                     )
                 },
@@ -96,6 +97,10 @@ fun NamePairRoot() {
                     icon = { Icon(Icons.AutoMirrored.Filled.List, null) },
                 )
                 NavigationBarItem(
+                    selected = tab == "compare", onClick = { tab = "compare" }, label = { Text("Compare") },
+                    icon = { Icon(Icons.Filled.CheckCircle, null) },
+                )
+                NavigationBarItem(
                     selected = tab == "settings", onClick = { tab = "settings" }, label = { Text("Settings") },
                     icon = { Icon(Icons.Filled.Settings, null) },
                 )
@@ -112,6 +117,7 @@ fun NamePairRoot() {
                 )
                 "matches" -> MatchesTab(state, names, store, onOpen = { openId = it.id }, onConnect = { tab = "settings" })
                 "names" -> NamesTab(state, names, store, status, { status = it }, query, { query = it }) { openId = it.id }
+                "compare" -> CompareTab(state, names, store.dataYear) { openId = it.id }
                 else -> SettingsTab(state, store, updates)
             }
         }
