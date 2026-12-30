@@ -28,7 +28,7 @@ data class CustomName(val name: String = "", val note: String = "", val by: Stri
 
 /** How two people's swipes on one name compare. */
 enum class Pairing(val label: String) {
-    BOTH_LOVE("Both love"), NEAR("Love and maybe"), SPLIT("Love and pass"), BOTH_PASS("Both pass"), OTHER("Other mixes"), WAITING("One has swiped"),
+    BOTH_LOVE("Both love"), NEAR("Love, maybe"), SPLIT("Love, pass"), BOTH_PASS("Both pass"), OTHER("Other"), WAITING("One swiped"),
 }
 
 enum class CompareSort(val label: String) { NAME("Name"), FIRST("First person"), SECOND("Second person"), RANK("US rank") }
