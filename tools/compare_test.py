@@ -5,6 +5,8 @@ from phone import *
 
 w, h = map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1])
 settle()
+sh('cmd connectivity airplane-mode enable')  # or the live list replaces the sample one
+time.sleep(3)
 start()
 sh(f'am force-stop {APP}')
 love = ['theodore', 'henry', 'owen', 'jack', 'miles', 'august']
@@ -21,7 +23,8 @@ tap('Matches')
 shot('1-matches')
 tap('Compare')
 shot('2-compare')
-for t in ['14 swiped', '11 swiped', 'All 14', 'Both love 6', 'Love and maybe 2', 'Love and pass 1', 'Both pass 1', 'Other mixes 1', 'One has swiped 3', '14 names']: expect(t)
+print([n[0] for n in nodes() if n[0]])
+for t in ['14 swiped', '11 swiped', 'All 14', 'Both love 6', 'Love, maybe 2', 'Love, pass 1', 'Both pass 1', 'Other 1', 'One swiped 3', '14 names']: expect(t)
 def scroll(up=True):
     a, b = (int(h * .75), int(h * .3)) if up else (int(h * .3), int(h * .8))
     sh(f'input swipe {w//2} {a} {w//2} {b} 500')
@@ -29,7 +32,7 @@ def scroll(up=True):
 scroll(); scroll()
 shot('3-list')
 scroll(False); scroll(False); scroll(False)
-tap('Love and maybe 2')
+tap('Love, maybe 2')
 expect('2 names')
 tap('Clear')
 drop = [n for n in nodes() if n[0] == 'Partner'][1]  # the first is the totals card
