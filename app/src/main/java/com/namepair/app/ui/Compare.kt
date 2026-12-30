@@ -103,18 +103,17 @@ fun CompareTab(state: AppState, names: List<BabyName>, year: String, onOpen: (Ba
                     value = filters.query, onValueChange = { filters = filters.copy(query = it) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Search names or meanings") }, leadingIcon = { Icon(Icons.Filled.Search, null) },
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy((-8).dp)) {
                     FilterChip(selected = pairing == null, onClick = { pairing = null }, label = { Text("All ${scoped.size}") })
-                    Pairing.entries.forEach { p ->
-                        FilterChip(
-                            selected = pairing == p, onClick = { pairing = p },
-                            label = { Text("${p.label} ${scoped.count { NameLogic.pairing(state, it.id) == p }}") },
-                        )
+                    val counts = scoped.groupingBy { NameLogic.pairing(state, it.id) }.eachCount()
+                    // Empty groups are left out to keep the names near the top.
+                    Pairing.entries.filter { it in counts || it == pairing }.forEach { p ->
+                        FilterChip(selected = pairing == p, onClick = { pairing = p }, label = { Text("${p.label} ${counts[p] ?: 0}") })
                     }
                 }
                 val voteOptions = VOTES + NameLogic.NOT_SWIPED
                 val voteName: (String) -> String = { NameLogic.voteLabel(it).ifEmpty { "Not swiped" } }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy((-8).dp)) {
                     FilterDropdown(state.personName("a"), voteOptions, filters.a, voteName) { filters = filters.copy(a = it) }
                     FilterDropdown(state.personName("b"), voteOptions, filters.b, voteName) { filters = filters.copy(b = it) }
                     FilterDropdown("Origin", origins, filters.origin) { filters = filters.copy(origin = it) }
@@ -191,7 +190,7 @@ private fun Totals(state: AppState, swiped: List<BabyName>) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("a", "b").forEach { slot ->
                 val votes = state.choices(slot).votes
                 val counts = VOTES.map { v -> v to swiped.count { votes[it.id] == v } }
@@ -223,7 +222,7 @@ private fun Totals(state: AppState, swiped: List<BabyName>) {
                     kinds.count { it != Pairing.WAITING } to "swiped by both",
                 ).forEach { (n, label) ->
                     Column(Modifier.weight(1f)) {
-                        Text("$n", fontFamily = Marker, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text("$n", fontFamily = Marker, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
                         Text(label, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
